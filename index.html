@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PlayDex — Game Collection Prototype</title>
+    <script>
+      (() => {
+        const saved = localStorage.getItem("playdex-theme");
+        const theme = saved === "light" || saved === "dark" ? saved : "dark";
+        document.documentElement.setAttribute("data-theme", theme);
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="atmosphere" aria-hidden="true">
+      <span class="orb orb-a"></span>
+      <span class="orb orb-b"></span>
+      <span class="grid-fade"></span>
+    </div>
+
+    <div class="page-shell">
+      <div class="layout-frame">
+        <header class="topbar">
+          <div class="topbar-inner">
+            <a href="#home" class="brand" data-nav="home" aria-label="PlayDex home">
+              <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+                  <rect x="2" y="7" width="20" height="11" rx="3" stroke="currentColor" stroke-width="2" />
+                  <circle cx="8" cy="12.5" r="1.4" fill="currentColor" />
+                  <circle cx="16" cy="12.5" r="1.4" fill="currentColor" />
+                  <path d="M12 7V4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+              </span>
+              <span class="brand-name">PlayDex</span>
+            </a>
+
+            <nav class="nav" aria-label="Primary">
+              <button type="button" class="nav-link is-active" data-nav="home">Home</button>
+              <button type="button" class="nav-link" data-nav="library">Library</button>
+              <button type="button" class="nav-link" data-nav="discover">Discover</button>
+            </nav>
+
+            <form class="header-search" id="header-search-form" role="search">
+              <span class="search-icon" aria-hidden="true">⌕</span>
+              <input
+                id="header-search"
+                type="search"
+                placeholder="Search games…"
+                aria-label="Search games"
+                autocomplete="off"
+              />
+            </form>
+
+            <div class="header-actions">
+              <button
+                type="button"
+                class="theme-toggle"
+                id="theme-toggle"
+                aria-label="Switch to light mode"
+                title="Toggle light / dark mode"
+              >
+                <span class="theme-icon theme-icon-sun" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+                    <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="2" />
+                    <path
+                      d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                    />
+                  </svg>
+                </span>
+                <span class="theme-icon theme-icon-moon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+                    <path
+                      d="M20.5 14.2A8.2 8.2 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </span>
+              </button>
+
+              <button class="avatar" type="button" data-nav="profile" title="Open profile" aria-label="Alex profile">
+                <img src="assets/covers/zelda-totk.jpg?v=hd" alt="" />
+                <span>Alex</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main id="app" class="app"></main>
+
+        <footer class="site-footer">
+          <p class="footer-brand-mini"><strong>PlayDex</strong> · Track. Discover. Play.</p>
+          <p class="footer-copy">CSC 642/842 · Group 8 · Interactive prototype</p>
+        </footer>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <div id="menu-root" class="menu-root" hidden></div>
+
+    <div id="modal-root" class="modal-root" hidden>
+      <div class="modal-backdrop" data-close-modal></div>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div id="modal-body"></div>
+      </div>
+    </div>
+
+    <script src="data.js?v=26"></script>
+    <script src="app.js?v=26"></script>
+  </body>
+</html>

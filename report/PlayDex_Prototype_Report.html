@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PlayDex Prototype Report — Group 8</title>
+    <style>
+      :root {
+        --text: #152019;
+        --muted: #4d5f55;
+        --line: #d7e0da;
+        --bg: #f7faf7;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: Georgia, "Times New Roman", serif;
+        color: var(--text);
+        background: var(--bg);
+        line-height: 1.55;
+      }
+      .wrap {
+        width: min(900px, calc(100% - 2rem));
+        margin: 0 auto;
+        padding: 2.5rem 0 4rem;
+      }
+      h1, h2, h3 {
+        font-family: "Helvetica Neue", Arial, sans-serif;
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+      }
+      h1 { font-size: 1.8rem; margin-bottom: 0.4rem; }
+      h2 { font-size: 1.3rem; margin-top: 2rem; }
+      h3 { font-size: 1.05rem; margin-bottom: 0.35rem; }
+      .meta { color: var(--muted); font-family: "Helvetica Neue", Arial, sans-serif; font-size: 0.95rem; }
+      .shot { margin: 1.4rem 0 2rem; page-break-inside: avoid; }
+      .shot img {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #111;
+      }
+      .shot p { margin: 0.7rem 0 0; }
+      @media print {
+        body { background: white; }
+        .wrap { width: 100%; padding: 0; }
+        .shot { break-inside: avoid; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>CSC 642/842 — PlayDex Interactive UI Prototype</h1>
+      <p class="meta">
+        <strong>Group 8:</strong> Jasmin Lei Telebrico, Ibrahim Shuman, Hensley H, Meet Kevadia, Lance Ruiz
+      </p>
+
+      <h2>1. Prototype Screenshots and Description</h2>
+
+      <div class="shot">
+        <h3>Home</h3>
+        <img src="../screenshots/01-home.png" alt="PlayDex Home page" />
+        <p>Home is the collection overview. It shows Alex’s vault, the game currently being played (Valorant), counts for each status, the three most recently added games, and suggested titles that are Plan to Play or On Hold.</p>
+      </div>
+
+      <div class="shot">
+        <h3>Library</h3>
+        <img src="../screenshots/02-library.png" alt="PlayDex Library page" />
+        <p>Library lists every saved game with its cover, genre, platforms, and status. The sidebar filters the list by Playing, Completed, Plan to Play, On Hold, or Dropped, and each row can change status or open more actions.</p>
+      </div>
+
+      <div class="shot">
+        <h3>Discover</h3>
+        <img src="../screenshots/03-discover.png" alt="PlayDex Discover page" />
+        <p>Discover is the catalog browser. Users can search by title and filter by genre, platform, and year, then open any game’s details from its card.</p>
+      </div>
+
+      <div class="shot">
+        <h3>Game Details</h3>
+        <img src="../screenshots/04-details.png" alt="PlayDex game details page for Hades" />
+        <p>The details page, shown here for Hades, presents the cover, platforms, rating, and library status. About, Screenshots, and Details tabs hold the description, gameplay images, and publisher facts.</p>
+      </div>
+
+      <div class="shot">
+        <h3>Profile</h3>
+        <img src="../screenshots/05-profile.png" alt="PlayDex profile page" />
+        <p>Profile is the player page. It shows Alex’s bio, main platform, play style, favorite games, and the genres and platforms counted from the library.</p>
+      </div>
+    </div>
+  </body>
+</html>
