@@ -218,13 +218,24 @@ function closeLightbox() {
   renderLightbox();
 }
 
-/* Cards pop in one after another when you land on a page */
+/* Cards pop in one after another when you land on a page (never while searching) */
 let enterTimer = null;
+let enterGen = 0;
 function enterPage() {
   if (reduceMotion.matches) return;
+  const gen = ++enterGen;
   app.classList.add("is-entering");
   clearTimeout(enterTimer);
-  enterTimer = setTimeout(() => app.classList.remove("is-entering"), 1200);
+  enterTimer = setTimeout(() => {
+    if (gen === enterGen) app.classList.remove("is-entering");
+  }, 1300);
+}
+
+/* While typing, hold the entry animation off so the results don't re-pop on every keystroke */
+function holdEntry() {
+  clearTimeout(enterTimer);
+  enterGen += 1;
+  app.classList.remove("is-entering");
 }
 
 function removeFromLibrary(gameId) {
@@ -561,8 +572,11 @@ function renderLibrary() {
     entries = entries.filter((e) => e.status === state.libraryFilter);
   }
   if (state.libraryQuery.trim()) {
-    const q = state.libraryQuery.trim().toLowerCase();
-    entries = entries.filter((e) => e.game.title.toLowerCase().includes(q));
+    const words = state.libraryQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    entries = entries.filter((e) => {
+      const hay = `${e.game.title} ${e.game.genre}`.toLowerCase();
+      return words.every((w) => hay.includes(w));
+    });
   }
   if (state.librarySort === "title") {
     entries.sort((a, b) => a.game.title.localeCompare(b.game.title));
@@ -571,6 +585,7 @@ function renderLibrary() {
   } else {
     entries.sort((a, b) => b.addedAt - a.addedAt);
   }
+
 
   return `
     <section class="page split-page">
@@ -606,7 +621,8 @@ function renderLibrary() {
           </label>
         </div>
 
-        <div class="library-list">
+        <p class="discover-count" role="status" aria-live="polite">${entries.length} game${entries.length === 1 ? "" : "s"} found</p>
+        <div class="library-list" data-library-results>
           ${
             entries.length
               ? entries
@@ -636,14 +652,20 @@ function renderLibrary() {
   `;
 }
 
-function renderDiscover() {
-  const genres = ["All", "Action", "Adventure", "RPG", "Sports", "Racing", "Simulation"];
-  const platforms = ["All", "PC", "PlayStation", "Xbox", "Switch"];
-  const years = ["All", "2023", "2022", "2021", "2020", "2018", "2017", "2016", "2015", "2011"];
+const DISCOVER_GENRES = ["All", "Action", "Adventure", "RPG", "Sports", "Racing", "Simulation"];
+const DISCOVER_PLATFORMS = ["All", "PC", "PlayStation", "Xbox", "Switch"];
+const DISCOVER_YEARS = ["All", "2023", "2022", "2021", "2020", "2018", "2017", "2016", "2015", "2011"];
 
+function filteredGames() {
   let games = [...CATALOG];
-  const q = state.discoverQuery.trim().toLowerCase();
-  if (q) games = games.filter((g) => g.title.toLowerCase().includes(q));
+  // Match every typed word, in any order, against the title (and genre, for less frustration)
+  const words = state.discoverQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length) {
+    games = games.filter((g) => {
+      const hay = `${g.title} ${g.genre}`.toLowerCase();
+      return words.every((w) => hay.includes(w));
+    });
+  }
   if (state.discoverGenre !== "All") games = games.filter((g) => g.genre === state.discoverGenre);
   if (state.discoverPlatform !== "All") {
     games = games.filter((g) => g.platforms.includes(state.discoverPlatform));
@@ -654,6 +676,37 @@ function renderDiscover() {
   if (state.discoverSort === "title") games.sort((a, b) => a.title.localeCompare(b.title));
   else if (state.discoverSort === "year") games.sort((a, b) => b.year - a.year);
   else games.sort((a, b) => b.rating - a.rating);
+  return games;
+}
+
+function discoverCard(game, i) {
+  const inLib = !!state.library[game.id];
+  return `
+            <article class="discover-card" data-tilt="7" style="--i:${i}">
+              <div class="cover-wrap">
+                <button type="button" class="discover-cover" data-open-details="${game.id}">
+                  <img src="${game.image}" alt="${game.title} cover" />
+                  <span class="rating-chip">${stars(game.rating)} ${game.rating} · ${game.reviews}</span>
+                </button>
+                ${
+                  inLib
+                    ? `<span class="quick-add is-added" title="In your library" aria-label="${game.title} is in your library">✓</span>`
+                    : `<button type="button" class="quick-add" data-add-library="${game.id}" title="Add to Library" aria-label="Add ${game.title} to library">+</button>`
+                }
+              </div>
+              <div class="discover-body">
+                <h3>${game.title}</h3>
+                <p>${game.genre} · ${game.year}</p>
+                <button type="button" class="btn btn-secondary btn-block" data-open-details="${game.id}">Details</button>
+              </div>
+            </article>`;
+}
+
+function renderDiscover() {
+  const genres = DISCOVER_GENRES;
+  const platforms = DISCOVER_PLATFORMS;
+  const years = DISCOVER_YEARS;
+  const games = filteredGames();
 
   return `
     <section class="page split-page">
@@ -679,7 +732,7 @@ function renderDiscover() {
           </div>
           <label class="discover-search">
             <span class="sr-only">Search catalog</span>
-            <input type="search" placeholder="Search the catalog…" value="${state.discoverQuery.replace(/"/g, "&quot;")}" data-discover-search />
+            <input type="search" placeholder="Search the catalog…" value="${state.discoverQuery.replace(/"/g, "&quot;")}" data-discover-search aria-label="Search catalog" />
           </label>
           <div class="filter-row">
             <label class="field">
@@ -711,35 +764,9 @@ function renderDiscover() {
           </div>
         </div>
 
-        <div class="discover-grid">
-          ${
-            games.length
-              ? games
-                  .map((game, i) => {
-                    const inLib = !!state.library[game.id];
-                    return `
-            <article class="discover-card" data-tilt="7" style="--i:${i}">
-              <div class="cover-wrap">
-                <button type="button" class="discover-cover" data-open-details="${game.id}">
-                  <img src="${game.image}" alt="${game.title} cover" />
-                  <span class="rating-chip">${stars(game.rating)} ${game.rating} · ${game.reviews}</span>
-                </button>
-                ${
-                  inLib
-                    ? `<span class="quick-add is-added" title="In your library" aria-label="${game.title} is in your library">✓</span>`
-                    : `<button type="button" class="quick-add" data-add-library="${game.id}" title="Add to Library" aria-label="Add ${game.title} to library">+</button>`
-                }
-              </div>
-              <div class="discover-body">
-                <h3>${game.title}</h3>
-                <p>${game.genre} · ${game.year}</p>
-                <button type="button" class="btn btn-secondary btn-block" data-open-details="${game.id}">Details</button>
-              </div>
-            </article>`;
-                  })
-                  .join("")
-              : `<div class="empty" style="grid-column:1/-1">No matches. Try clearing a filter.</div>`
-          }
+        <p class="discover-count" role="status" aria-live="polite">${games.length} game${games.length === 1 ? "" : "s"} found</p>
+        <div class="discover-grid" data-discover-results>
+          ${games.length ? games.map((game, i) => discoverCard(game, i)).join("") : `<div class="empty" style="grid-column:1/-1">No matches. Try clearing a filter.</div>`}
         </div>
       </div>
     </section>
@@ -904,6 +931,77 @@ function render() {
   renderModal();
 }
 
+/* -------------------------------------------------------------
+   Live results WITHOUT a full re-render.
+
+   Typing used to call render() and rebuild the whole page on every
+   keystroke: the input was recreated, every image was reloaded and
+   the entry animation replayed, which is what caused the flicker.
+   Instead, update only the results list and the result count. The
+   input, the filters and the images stay exactly where they are.
+   ------------------------------------------------------------- */
+let searchTimer = null;
+let gridPaintTimer = null;
+
+function paintGrid() {
+  const grid = app.querySelector("[data-discover-results]");
+  if (!grid) return;
+  clearTimeout(gridPaintTimer);
+  const run = () => {
+    grid.innerHTML = filteredGames().map((game, i) => discoverCard(game, i)).join("");
+    grid.classList.remove("is-fading");
+  };
+  if (reduceMotion.matches) {
+    run();
+    return;
+  }
+  // Quiet fade out, swap, fade back: no pop-in, no layout jump
+  grid.classList.add("is-fading");
+  gridPaintTimer = setTimeout(run, 90);
+  const count = app.querySelector(".discover-count");
+  if (count) count.textContent = `${filteredGames().length} game${filteredGames().length === 1 ? "" : "s"} found`;
+}
+
+function paintLibraryList() {
+  const list = app.querySelector("[data-library-results]");
+  if (!list) return;
+  let entries = libraryEntries();
+  if (state.libraryFilter !== "All") entries = entries.filter((e) => e.status === state.libraryFilter);
+  const words = state.libraryQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length) {
+    entries = entries.filter((e) => {
+      const hay = `${e.game.title} ${e.game.genre}`.toLowerCase();
+      return words.every((w) => hay.includes(w));
+    });
+  }
+  if (state.librarySort === "title") entries.sort((a, b) => a.game.title.localeCompare(b.game.title));
+  else if (state.librarySort === "rating") entries.sort((a, b) => b.game.rating - a.game.rating);
+  else entries.sort((a, b) => b.addedAt - a.addedAt);
+  list.innerHTML = entries.length
+    ? entries
+        .map(
+          ({ game, status, favorite, myRating }) => `
+            <article class="library-row">
+              <button type="button" class="row-cover" data-open-details="${game.id}">
+                <img src="${game.image}" alt="${game.title} cover" />
+              </button>
+              <div class="row-copy">
+                <h3>${game.title}
+                  <button type="button" class="heart ${favorite ? "is-on" : ""}" data-toggle-fav="${game.id}" aria-pressed="${favorite ? "true" : "false"}" aria-label="${favorite ? "Remove" : "Add"} ${game.title} ${favorite ? "from" : "to"} favorites">♥</button>
+                </h3>
+                <p>${game.genre} — ${game.platforms.join(", ")}${myRating ? ` · <span class="mine">You: ${"★".repeat(myRating)}</span>` : ""}</p>
+              </div>
+              <span class="status-pill" data-status="${status}">${STATUS_META[status].short}</span>
+              ${statusSelect(game.id, status, true)}
+              <button type="button" class="kebab" data-open-menu="${game.id}" aria-label="More options for ${game.title}">⋮</button>
+            </article>`
+        )
+        .join("")
+    : `<div class="empty">No games here yet. Discover something new and add it to your library.</div>`;
+  const count = app.querySelector(".discover-count");
+  if (count) count.textContent = `${entries.length} game${entries.length === 1 ? "" : "s"} found`;
+}
+
 document.getElementById("header-search-form").addEventListener("submit", (event) => {
   event.preventDefault();
   state.headerQuery = headerSearch.value;
@@ -925,27 +1023,27 @@ document.addEventListener("change", (event) => {
   }
   if (t.matches("[data-library-sort]")) {
     state.librarySort = t.value;
-    render();
+    paintLibraryList();
     return;
   }
   if (t.matches("[data-discover-genre-select]")) {
     state.discoverGenre = t.value;
-    render();
+    paintGrid();
     return;
   }
   if (t.matches("[data-discover-platform]")) {
     state.discoverPlatform = t.value;
-    render();
+    paintGrid();
     return;
   }
   if (t.matches("[data-discover-year]")) {
     state.discoverYear = t.value;
-    render();
+    paintGrid();
     return;
   }
   if (t.matches("[data-discover-sort]")) {
     state.discoverSort = t.value;
-    render();
+    paintGrid();
   }
 });
 
@@ -953,22 +1051,16 @@ document.addEventListener("input", (event) => {
   const t = event.target;
   if (t.matches("[data-library-search]")) {
     state.libraryQuery = t.value;
-    render();
-    const input = app.querySelector("[data-library-search]");
-    if (input) {
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-    }
+    holdEntry(); // silence the entry animation while typing
+    paintLibraryList(); // only the list changes: no rebuild, no focus jump, no flicker
     return;
   }
   if (t.matches("[data-discover-search]")) {
     state.discoverQuery = t.value;
-    render();
-    const input = app.querySelector("[data-discover-search]");
-    if (input) {
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-    }
+    holdEntry();
+    // Debounce so the grid moves once when you pause, not on every single keystroke
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(paintGrid, 120);
   }
 });
 
