@@ -33,7 +33,7 @@
   --shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
   --radius: 18px;
   --stack: 1rem;
-  --frame-pad: clamp(1rem, 4vw, 3rem);
+  --frame-pad: clamp(0.85rem, 2vw, 1.5rem);
   --font-display: "Outfit", system-ui, sans-serif;
   --font-body: "Outfit", system-ui, sans-serif;
   color-scheme: dark;
@@ -110,7 +110,7 @@ body {
 }
 
 .layout-frame {
-  width: min(1280px, 100%);
+  width: min(1600px, 100%);
   margin-inline: auto;
   flex: 1;
   display: flex;
