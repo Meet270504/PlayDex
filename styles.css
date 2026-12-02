@@ -770,22 +770,6 @@ img {
   -webkit-user-drag: none;
 }
 
-/* Glare that follows the cursor across the card */
-.fan-shine {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgba(255, 255, 255, 0.5), transparent 55%);
-  mix-blend-mode: soft-light;
-  transition: opacity 0.3s ease;
-}
-
-.fan-card:hover .fan-shine,
-.fan-card:focus-visible .fan-shine {
-  opacity: 1;
-}
-
 .fan-card:hover,
 .fan-card:focus-visible {
   --lift: -10px;
@@ -937,21 +921,6 @@ img {
 }
 
 .collection-hero .hero-bg img.is-on {
-  opacity: 1;
-}
-
-.collection-hero::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), rgba(200, 255, 74, 0.13), transparent 60%);
-  transition: opacity 0.35s ease;
-}
-
-.collection-hero:hover::after {
   opacity: 1;
 }
 
@@ -1370,14 +1339,106 @@ img {
   gap: 0.85rem;
 }
 
+/* Cards marked data-tilt lean toward the cursor (see app.js) */
+[data-tilt] {
+  --rx: 0deg;
+  --ry: 0deg;
+  --lift: 0px;
+  transform: perspective(800px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(var(--lift));
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+}
+
+[data-tilt].is-tilting {
+  transition: transform 0.1s ease-out, border-color 0.2s ease;
+}
+
+[data-tilt]:hover {
+  --lift: -4px;
+}
+
 .discover-card {
   border-radius: 22px;
   overflow: hidden;
-  transition: transform 0.22s ease;
 }
 
-.discover-card:hover {
-  transform: translateY(-4px);
+.cover-wrap {
+  position: relative;
+}
+
+/* Quick add: "+" on a cover becomes a green check once it's in your library */
+.quick-add {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+  background: rgba(10, 16, 30, 0.6);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0 0 0.1rem;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, color 0.2s ease;
+}
+
+.discover-card:hover .quick-add,
+.quick-add:focus-visible,
+.quick-add.is-added {
+  opacity: 1;
+  transform: scale(1);
+}
+
+button.quick-add:hover {
+  background: var(--lime);
+  color: var(--on-accent);
+  transform: scale(1.12);
+}
+
+.quick-add.is-added {
+  width: 1.6rem;
+  height: 1.6rem;
+  background: rgba(10, 16, 30, 0.62);
+  color: var(--lime);
+  border-color: rgba(200, 255, 74, 0.45);
+  font-size: 0.8rem;
+  padding: 0;
+  cursor: default;
+}
+
+[data-theme="light"] .quick-add.is-added {
+  color: #b8ff4a;
+}
+
+@media (hover: none) {
+  .quick-add {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.discover-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.8rem;
+}
+
+.discover-title-row h1 {
+  margin: 0;
+}
+
+.discover-title-row .btn {
+  padding: 0.55rem 1rem;
+  font-size: 0.88rem;
 }
 
 .discover-cover {
@@ -1574,6 +1635,276 @@ img {
   object-fit: cover;
   object-position: center center;
   border-radius: 16px;
+  transition: transform 0.35s ease;
+}
+
+.shot {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--cover-bg);
+  cursor: zoom-in;
+}
+
+.shot:hover img {
+  transform: scale(1.05);
+}
+
+.shot::after,
+.thumb::after {
+  content: "⤢";
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.45rem;
+  width: 1.7rem;
+  height: 1.7rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(10, 16, 30, 0.6);
+  color: #fff;
+  font-size: 0.95rem;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+
+.thumb {
+  position: relative;
+  cursor: zoom-in;
+}
+
+.thumb::after {
+  width: 1.3rem;
+  height: 1.3rem;
+  font-size: 0.7rem;
+  right: 0.3rem;
+  bottom: 0.3rem;
+}
+
+.shot:hover::after,
+.thumb:hover::after,
+.shot:focus-visible::after {
+  opacity: 1;
+}
+
+/* Favorite heart (Library rows) + Favorite button (Details) */
+.library-row h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.heart {
+  border: 0;
+  background: transparent;
+  padding: 0.1rem 0.2rem;
+  color: color-mix(in srgb, var(--ink) 28%, transparent);
+  font-size: 1.05rem;
+  line-height: 1;
+  transition: color 0.2s ease, transform 0.25s cubic-bezier(0.34, 1.8, 0.5, 1);
+}
+
+.heart:hover {
+  color: var(--coral);
+  transform: scale(1.25);
+}
+
+.heart.is-on {
+  color: var(--coral);
+  animation: heart-pop 0.4s cubic-bezier(0.34, 1.8, 0.5, 1);
+}
+
+@keyframes heart-pop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.35); }
+  100% { transform: scale(1); }
+}
+
+.mine {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.fav-btn.is-on {
+  color: var(--coral);
+  border-color: color-mix(in srgb, var(--coral) 50%, transparent);
+}
+
+/* Your own star rating (Details) */
+.my-rating {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2rem;
+}
+
+.my-rating-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.my-rating-value {
+  font-size: 0.85rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.rate-stars {
+  display: flex;
+  flex-direction: row-reverse; /* DOM is 5→1 so hovering a star also lights the ones before it */
+  gap: 0.1rem;
+}
+
+.rate-star {
+  border: 0;
+  background: transparent;
+  padding: 0.1rem 0.15rem;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: color-mix(in srgb, var(--ink) 25%, transparent);
+  transition: color 0.15s ease, transform 0.2s cubic-bezier(0.34, 1.8, 0.5, 1);
+}
+
+.rate-star.is-on {
+  color: var(--gold);
+}
+
+.rate-stars:hover .rate-star {
+  color: color-mix(in srgb, var(--ink) 25%, transparent);
+}
+
+.rate-stars .rate-star:hover,
+.rate-stars .rate-star:hover ~ .rate-star {
+  color: var(--gold);
+}
+
+.rate-star:hover {
+  transform: scale(1.2);
+}
+
+/* Screenshot viewer */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  animation: lb-in 0.25s ease;
+}
+
+.lightbox[hidden] {
+  display: none;
+}
+
+@keyframes lb-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.lb-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 7, 14, 0.82);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.lb-figure {
+  position: relative;
+  margin: 0;
+  max-width: min(1100px, 100%);
+  display: grid;
+  gap: 0.6rem;
+  justify-items: center;
+}
+
+.lb-figure img {
+  max-width: 100%;
+  max-height: 78vh;
+  border-radius: 16px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  animation: lb-pop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes lb-pop {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+.lb-figure figcaption {
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.lb-btn {
+  position: absolute;
+  width: 2.8rem;
+  height: 2.8rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 1.6rem;
+  line-height: 1;
+  padding: 0 0 0.15rem;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.lb-btn:hover {
+  background: var(--lime);
+  color: var(--on-accent);
+  transform: scale(1.08);
+}
+
+.lb-prev { left: 1.25rem; top: 50%; margin-top: -1.4rem; }
+.lb-next { right: 1.25rem; top: 50%; margin-top: -1.4rem; }
+.lb-close { right: 1.25rem; top: 1.25rem; font-size: 1.1rem; padding: 0; }
+
+/* Page-entry: cards pop in one after another (only when you navigate) */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+}
+
+@keyframes bar-grow {
+  from { transform: scaleX(0); }
+}
+
+.is-entering .discover-card,
+.is-entering .fav-card,
+.is-entering .taste-row {
+  animation: pop-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+
+.is-entering .taste-bar i {
+  animation: bar-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 45ms + 150ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-entering .discover-card,
+  .is-entering .fav-card,
+  .is-entering .taste-row,
+  .is-entering .taste-bar i,
+  .lightbox,
+  .lb-figure img {
+    animation: none;
+  }
 }
 
 .spec-list {
@@ -1993,15 +2324,55 @@ img {
 .taste-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.45rem 0;
+  width: 100%;
+  padding: 0.55rem 0.35rem;
+  margin: 0;
+  border: 0;
   border-top: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
   color: var(--ink);
+  font: inherit;
   font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.taste-row:hover {
+  background: var(--surface-soft);
+  transform: translateX(3px);
+}
+
+.taste-name {
+  min-width: 6.2rem;
+}
+
+.taste-row:hover .taste-name {
+  color: var(--lime);
+}
+
+.taste-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  overflow: hidden;
+}
+
+.taste-bar i {
+  display: block;
+  height: 100%;
+  width: var(--w, 0%);
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--lime), var(--cyan));
+  transform-origin: left;
 }
 
 .taste-row strong {
+  min-width: 1.4rem;
+  text-align: right;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -2022,11 +2393,9 @@ img {
   background: var(--panel);
   color: var(--ink);
   text-align: left;
-  transition: transform 0.2s ease, border-color 0.2s ease;
 }
 
 .fav-card:hover {
-  transform: translateY(-3px);
   border-color: rgba(60, 239, 255, 0.45);
 }
 

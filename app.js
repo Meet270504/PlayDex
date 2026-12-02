@@ -14,6 +14,8 @@ const state = {
   library: structuredClone(INITIAL_LIBRARY),
   modal: null,
   openMenu: null,
+  lightbox: null,
+  favoritesEdited: false,
 };
 
 const app = document.getElementById("app");
@@ -71,12 +73,16 @@ function navigate(page, options = {}) {
   if (options.gameId) state.selectedGameId = options.gameId;
   if (options.libraryFilter) state.libraryFilter = options.libraryFilter;
   if (options.discoverQuery != null) state.discoverQuery = options.discoverQuery;
+  if (options.discoverGenre) state.discoverGenre = options.discoverGenre;
+  if (options.discoverPlatform) state.discoverPlatform = options.discoverPlatform;
   if (options.detailsTab) state.detailsTab = options.detailsTab;
   else if (page === "details") state.detailsTab = "about";
   closeModal();
   closeMenus();
+  closeLightbox();
   render();
-  if (page === "home") countUp();
+  enterPage();
+  if (page === "home" || page === "profile") countUp();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -97,6 +103,115 @@ function updateStatus(gameId, status) {
   closeMenus();
   closeModal();
   render();
+}
+
+/* Favorites: up to 3, shown on Profile */
+function toggleFavorite(gameId) {
+  const meta = state.library[gameId];
+  if (!meta) {
+    showToast("Add the game to your library first");
+    return;
+  }
+  const title = gameById(gameId).title;
+  if (!meta.favorite) {
+    const count = Object.values(state.library).filter((m) => m.favorite).length;
+    if (count >= 3) {
+      showToast("You can keep 3 favorites. Unfavorite one first.");
+      return;
+    }
+    meta.favorite = true;
+    showToast(`♥ ${title} added to favorites`);
+  } else {
+    delete meta.favorite;
+    showToast(`${title} removed from favorites`);
+  }
+  state.favoritesEdited = true;
+  render();
+}
+
+/* Your own 1–5 rating (tap the same star again to clear it) */
+function rateGame(gameId, value) {
+  const meta = state.library[gameId];
+  if (!meta) return;
+  if (meta.myRating === value) {
+    delete meta.myRating;
+    showToast("Rating cleared");
+  } else {
+    meta.myRating = value;
+    showToast(`You rated ${gameById(gameId).title} ${"★".repeat(value)}${"☆".repeat(5 - value)}`);
+  }
+  render();
+}
+
+/* "Now playing" on Home = the Playing game most recently marked as played */
+function setNowPlaying(gameId) {
+  const meta = state.library[gameId];
+  if (!meta) return;
+  const latest = Math.max(0, ...Object.values(state.library).map((m) => m.lastPlayedAt || m.addedAt || 0));
+  meta.status = "Playing";
+  meta.lastPlayedAt = latest + 1;
+  showToast(`Now playing ${gameById(gameId).title}`);
+  closeMenus();
+  render();
+}
+
+function surpriseMe() {
+  const pool = CATALOG.filter((g) => !state.library[g.id]);
+  const pick = (pool.length ? pool : CATALOG)[Math.floor(Math.random() * (pool.length || CATALOG.length))];
+  navigate("details", { gameId: pick.id });
+  showToast(`Surprise! How about ${pick.title}?`);
+}
+
+/* Full-screen screenshot viewer */
+const lightboxRoot = document.getElementById("lightbox-root");
+
+function renderLightbox() {
+  if (!state.lightbox) {
+    lightboxRoot.hidden = true;
+    lightboxRoot.innerHTML = "";
+    return;
+  }
+  const game = gameById(state.lightbox.gameId);
+  const n = game.shots.length;
+  const i = state.lightbox.index;
+  lightboxRoot.hidden = false;
+  lightboxRoot.innerHTML = `
+    <div class="lb-backdrop" data-lb-close></div>
+    <figure class="lb-figure">
+      <img src="${game.shots[i]}" alt="${game.title} screenshot ${i + 1}" />
+      <figcaption>${game.title} · ${i + 1} / ${n}</figcaption>
+    </figure>
+    <button type="button" class="lb-btn lb-prev" data-lb-step="-1" aria-label="Previous screenshot">‹</button>
+    <button type="button" class="lb-btn lb-next" data-lb-step="1" aria-label="Next screenshot">›</button>
+    <button type="button" class="lb-btn lb-close" data-lb-close aria-label="Close viewer">✕</button>
+  `;
+}
+
+function openLightbox(gameId, index) {
+  state.lightbox = { gameId, index };
+  renderLightbox();
+}
+
+function stepLightbox(delta) {
+  if (!state.lightbox) return;
+  const n = gameById(state.lightbox.gameId).shots.length;
+  state.lightbox.index = (state.lightbox.index + delta + n) % n;
+  renderLightbox();
+}
+
+function closeLightbox() {
+  if (!state.lightbox) return;
+  state.lightbox = null;
+  renderLightbox();
+}
+
+/* Cards pop in one after another when you land on a page */
+let enterTimer = null;
+function enterPage() {
+  if (reduceMotion.matches) return;
+  app.classList.add("is-entering");
+  clearTimeout(enterTimer);
+  enterTimer = setTimeout(() => app.classList.remove("is-entering"), 1200);
 }
 
 function removeFromLibrary(gameId) {
@@ -131,7 +246,7 @@ function stars(rating) {
 
 function favoriteEntries() {
   const fromLibrary = libraryEntries().filter((e) => e.favorite);
-  if (fromLibrary.length) return fromLibrary.slice(0, 3);
+  if (fromLibrary.length || state.favoritesEdited) return fromLibrary.slice(0, 3);
   return (USER.favoriteIds || [])
     .map((id) => {
       const game = gameById(id);
@@ -205,14 +320,14 @@ function renderProfile() {
             favorites.length
               ? favorites
                   .map(
-                    ({ game }) => `
-            <button type="button" class="fav-card" data-open-details="${game.id}">
+                    ({ game }, i) => `
+            <button type="button" class="fav-card" data-tilt="12" style="--i:${i}" data-open-details="${game.id}">
               <img src="${game.image}" alt="${game.title} cover" />
               <span>${game.title}</span>
             </button>`
                   )
                   .join("")
-              : `<div class="empty">No favorites marked yet.</div>`
+              : `<div class="empty">No favorites yet. Tap the ♥ on any game in your Library.</div>`
           }
         </div>
       </section>
@@ -223,11 +338,12 @@ function renderProfile() {
           <div class="taste-list">
             ${taste.genres
               .map(
-                ([name, count]) => `
-              <div class="taste-row">
-                <span>${name}</span>
+                ([name, count], i) => `
+              <button type="button" class="taste-row" data-taste-genre="${name}" style="--i:${i}; --w:${Math.round((count / taste.genres[0][1]) * 100)}%" title="Browse ${name} games in Discover">
+                <span class="taste-name">${name}</span>
+                <span class="taste-bar" aria-hidden="true"><i></i></span>
                 <strong>${count}</strong>
-              </div>`
+              </button>`
               )
               .join("")}
           </div>
@@ -237,11 +353,12 @@ function renderProfile() {
           <div class="taste-list">
             ${taste.platforms
               .map(
-                ([name, count]) => `
-              <div class="taste-row">
-                <span>${name}</span>
+                ([name, count], i) => `
+              <button type="button" class="taste-row" data-taste-platform="${name}" style="--i:${i}; --w:${Math.round((count / taste.platforms[0][1]) * 100)}%" title="Browse ${name} games in Discover">
+                <span class="taste-name">${name}</span>
+                <span class="taste-bar" aria-hidden="true"><i></i></span>
                 <strong>${count}</strong>
-              </div>`
+              </button>`
               )
               .join("")}
           </div>
@@ -324,7 +441,6 @@ function renderHome() {
                   (game, i) => `
                 <button type="button" class="fan-card" data-fan-card="${i}" data-pos="${fanOffset(i, heroIndex, collage.length)}" aria-label="${i === heroIndex ? `Open ${game.title}` : `Show ${game.title}`}">
                   <img src="${game.image}" alt="" draggable="false" />
-                  <span class="fan-shine" aria-hidden="true"></span>
                 </button>`
                 )
                 .join("")}
@@ -481,14 +597,16 @@ function renderLibrary() {
             entries.length
               ? entries
                   .map(
-                    ({ game, status }) => `
+                    ({ game, status, favorite, myRating }) => `
             <article class="library-row">
               <button type="button" class="row-cover" data-open-details="${game.id}">
                 <img src="${game.image}" alt="${game.title} cover" />
               </button>
               <div class="row-copy">
-                <h3>${game.title}</h3>
-                <p>${game.genre} — ${game.platforms.join(", ")}</p>
+                <h3>${game.title}
+                  <button type="button" class="heart ${favorite ? "is-on" : ""}" data-toggle-fav="${game.id}" aria-pressed="${favorite ? "true" : "false"}" aria-label="${favorite ? "Remove" : "Add"} ${game.title} ${favorite ? "from" : "to"} favorites">♥</button>
+                </h3>
+                <p>${game.genre} — ${game.platforms.join(", ")}${myRating ? ` · <span class="mine">You: ${"★".repeat(myRating)}</span>` : ""}</p>
               </div>
               <span class="status-pill" data-status="${status}">${STATUS_META[status].short}</span>
               ${statusSelect(game.id, status, true)}
@@ -541,7 +659,10 @@ function renderDiscover() {
 
       <div class="split-main">
         <div class="discover-head">
-          <h1>Discover Games</h1>
+          <div class="discover-title-row">
+            <h1>Discover Games</h1>
+            <button type="button" class="btn btn-secondary" data-surprise>✦ Surprise me</button>
+          </div>
           <label class="discover-search">
             <span class="sr-only">Search catalog</span>
             <input type="search" placeholder="Search the catalog…" value="${state.discoverQuery.replace(/"/g, "&quot;")}" data-discover-search />
@@ -580,20 +701,28 @@ function renderDiscover() {
           ${
             games.length
               ? games
-                  .map(
-                    (game) => `
-            <article class="discover-card">
-              <button type="button" class="discover-cover" data-open-details="${game.id}">
-                <img src="${game.image}" alt="${game.title} cover" />
-                <span class="rating-chip">${stars(game.rating)} ${game.rating} · ${game.reviews}</span>
-              </button>
+                  .map((game, i) => {
+                    const inLib = !!state.library[game.id];
+                    return `
+            <article class="discover-card" data-tilt="7" style="--i:${i}">
+              <div class="cover-wrap">
+                <button type="button" class="discover-cover" data-open-details="${game.id}">
+                  <img src="${game.image}" alt="${game.title} cover" />
+                  <span class="rating-chip">${stars(game.rating)} ${game.rating} · ${game.reviews}</span>
+                </button>
+                ${
+                  inLib
+                    ? `<span class="quick-add is-added" title="In your library" aria-label="${game.title} is in your library">✓</span>`
+                    : `<button type="button" class="quick-add" data-add-library="${game.id}" title="Add to Library" aria-label="Add ${game.title} to library">+</button>`
+                }
+              </div>
               <div class="discover-body">
                 <h3>${game.title}</h3>
                 <p>${game.genre} · ${game.year}</p>
                 <button type="button" class="btn btn-secondary btn-block" data-open-details="${game.id}">Details</button>
               </div>
-            </article>`
-                  )
+            </article>`;
+                  })
                   .join("")
               : `<div class="empty" style="grid-column:1/-1">No matches. Try clearing a filter.</div>`
           }
@@ -611,7 +740,10 @@ function renderDetails() {
   const tabContent =
     tab === "screenshots"
       ? `<div class="shot-grid">${game.shots
-          .map((src, i) => `<img src="${src}" alt="${game.title} screenshot ${i + 1}" />`)
+          .map(
+            (src, i) =>
+              `<button type="button" class="shot" data-lightbox="${i}" aria-label="View screenshot ${i + 1} full size"><img src="${src}" alt="${game.title} screenshot ${i + 1}" /></button>`
+          )
           .join("")}</div>`
       : tab === "details"
         ? `<ul class="spec-list">
@@ -635,7 +767,7 @@ function renderDetails() {
               .slice(0, 4)
               .map(
                 (src, i) =>
-                  `<button type="button" class="thumb" data-details-tab="screenshots" aria-label="Screenshot ${i + 1}"><img src="${src}" alt="" /></button>`
+                  `<button type="button" class="thumb" data-lightbox="${i}" aria-label="View screenshot ${i + 1} full size"><img src="${src}" alt="" /></button>`
               )
               .join("")}
           </div>
@@ -649,9 +781,27 @@ function renderDetails() {
           <div class="details-actions">
             ${
               entry
-                ? `<div class="status-block"><span>Status</span>${statusSelect(game.id, entry.status)}</div>`
+                ? `<div class="status-block"><span>Status</span>${statusSelect(game.id, entry.status)}</div>
+                   <button type="button" class="btn btn-secondary fav-btn ${entry.favorite ? "is-on" : ""}" data-toggle-fav="${game.id}" aria-pressed="${entry.favorite ? "true" : "false"}">${entry.favorite ? "♥ Favorited" : "♡ Favorite"}</button>`
                 : `<button type="button" class="btn btn-primary btn-lg" data-add-library="${game.id}">+ Add to Library</button>
                    <div class="status-block"><span>Status</span>${statusSelect(game.id, "")}</div>`
+            }
+          </div>
+
+          <div class="my-rating">
+            ${
+              entry
+                ? `<span class="my-rating-label">Your rating</span>
+                   <div class="rate-stars" role="group" aria-label="Your rating">
+                     ${[5, 4, 3, 2, 1]
+                       .map(
+                         (n) =>
+                           `<button type="button" class="rate-star ${n <= (entry.myRating || 0) ? "is-on" : ""}" data-rate="${n}" aria-label="Rate ${n} out of 5">★</button>`
+                       )
+                       .join("")}
+                   </div>
+                   <span class="my-rating-value">${entry.myRating ? `${entry.myRating} / 5` : "Tap a star"}</span>`
+                : `<span class="my-rating-label">Add this game to your library to rate it</span>`
             }
           </div>
 
@@ -687,6 +837,7 @@ function renderMenu() {
     <div class="floating-menu" style="top:${y}px;left:${Math.min(x, window.innerWidth - 220)}px">
       <p class="menu-title">${game.title}</p>
       <button type="button" data-open-details="${gameId}">View Details</button>
+      <button type="button" data-set-playing="${gameId}">Set as Now Playing</button>
       <button type="button" data-focus-status="${gameId}">Change Status</button>
       <button type="button" class="danger" data-open-remove="${gameId}">Remove from Library</button>
     </div>
@@ -795,10 +946,51 @@ document.addEventListener("input", (event) => {
 
 document.addEventListener("click", (event) => {
   const target = event.target.closest(
-    "[data-nav], [data-open-details], [data-library-filter], [data-discover-genre], [data-add-library], [data-open-menu], [data-close-menu], [data-open-remove], [data-confirm-remove], [data-close-modal], [data-details-tab], [data-focus-status], [data-fan-card], [data-fan-step], [data-fan-dot]"
+    "[data-nav], [data-open-details], [data-library-filter], [data-discover-genre], [data-add-library], [data-open-menu], [data-close-menu], [data-open-remove], [data-confirm-remove], [data-close-modal], [data-details-tab], [data-focus-status], [data-fan-card], [data-fan-step], [data-fan-dot], [data-toggle-fav], [data-rate], [data-set-playing], [data-surprise], [data-lightbox], [data-lb-step], [data-lb-close], [data-taste-genre], [data-taste-platform]"
   );
   if (!target) {
     if (!event.target.closest(".floating-menu")) closeMenus();
+    return;
+  }
+
+  if (target.hasAttribute("data-lb-close")) {
+    closeLightbox();
+    return;
+  }
+  if (target.dataset.lbStep !== undefined) {
+    stepLightbox(Number(target.dataset.lbStep));
+    return;
+  }
+  if (target.dataset.lightbox !== undefined) {
+    openLightbox(state.selectedGameId, Number(target.dataset.lightbox));
+    return;
+  }
+  if (target.dataset.toggleFav) {
+    toggleFavorite(target.dataset.toggleFav);
+    return;
+  }
+  if (target.dataset.rate) {
+    rateGame(state.selectedGameId, Number(target.dataset.rate));
+    return;
+  }
+  if (target.dataset.setPlaying) {
+    setNowPlaying(target.dataset.setPlaying);
+    return;
+  }
+  if (target.hasAttribute("data-surprise")) {
+    surpriseMe();
+    return;
+  }
+  if (target.dataset.tasteGenre) {
+    state.discoverPlatform = "All";
+    state.discoverYear = "All";
+    navigate("discover", { discoverQuery: "", discoverGenre: target.dataset.tasteGenre });
+    return;
+  }
+  if (target.dataset.tastePlatform) {
+    state.discoverGenre = "All";
+    state.discoverYear = "All";
+    navigate("discover", { discoverQuery: "", discoverPlatform: target.dataset.tastePlatform });
     return;
   }
 
@@ -888,6 +1080,12 @@ document.addEventListener("click", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
+  if (state.lightbox) {
+    if (event.key === "Escape") closeLightbox();
+    else if (event.key === "ArrowRight") stepLightbox(1);
+    else if (event.key === "ArrowLeft") stepLightbox(-1);
+    return;
+  }
   if (event.key === "Escape") {
     closeMenus();
     closeModal();
@@ -990,17 +1188,17 @@ function endFanDrag(e) {
 document.addEventListener("pointerup", endFanDrag);
 document.addEventListener("pointercancel", endFanDrag);
 
-/* Pointer-follow effects: 3D tilt + glare on cards, spotlight + parallax on the hero */
+/* Pointer-follow effects: 3D tilt on cards (deck + anything marked data-tilt), gentle parallax on the hero */
 function resetTilt() {
   if (!tiltCard) return;
   tiltCard.classList.remove("is-tilting");
-  ["--rx", "--ry", "--gx", "--gy"].forEach((p) => tiltCard.style.removeProperty(p));
+  ["--rx", "--ry"].forEach((p) => tiltCard.style.removeProperty(p));
   tiltCard = null;
 }
 
 function resetSpot() {
   if (!spotHero) return;
-  ["--mx", "--my", "--px", "--py"].forEach((p) => spotHero.style.removeProperty(p));
+  ["--px", "--py"].forEach((p) => spotHero.style.removeProperty(p));
   spotHero = null;
 }
 
@@ -1011,17 +1209,16 @@ document.addEventListener("pointermove", (e) => {
   }
   if (e.pointerType === "touch" || reduceMotion.matches) return;
 
-  const card = !fanDrag ? e.target.closest?.(".fan-card") : null;
+  const card = !fanDrag ? e.target.closest?.(".fan-card, [data-tilt]") : null;
   if (card !== tiltCard) resetTilt();
   if (card) {
+    const max = Number(card.dataset.tilt) || 24;
     const r = card.getBoundingClientRect();
     const px = (e.clientX - r.left) / r.width;
     const py = (e.clientY - r.top) / r.height;
     card.classList.add("is-tilting");
-    card.style.setProperty("--ry", `${((px - 0.5) * 24).toFixed(1)}deg`);
-    card.style.setProperty("--rx", `${((0.5 - py) * 24).toFixed(1)}deg`);
-    card.style.setProperty("--gx", `${(px * 100).toFixed(0)}%`);
-    card.style.setProperty("--gy", `${(py * 100).toFixed(0)}%`);
+    card.style.setProperty("--ry", `${((px - 0.5) * max).toFixed(1)}deg`);
+    card.style.setProperty("--rx", `${((0.5 - py) * max).toFixed(1)}deg`);
     tiltCard = card;
   }
 
@@ -1029,8 +1226,6 @@ document.addEventListener("pointermove", (e) => {
   if (hero !== spotHero) resetSpot();
   if (hero) {
     const r = hero.getBoundingClientRect();
-    hero.style.setProperty("--mx", `${e.clientX - r.left}px`);
-    hero.style.setProperty("--my", `${e.clientY - r.top}px`);
     hero.style.setProperty("--px", (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
     hero.style.setProperty("--py", (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
     spotHero = hero;
@@ -1040,7 +1235,7 @@ document.addEventListener("pointermove", (e) => {
 /* Numbers count up when you land on Home */
 function countUp() {
   if (reduceMotion.matches) return;
-  app.querySelectorAll(".collection-count span, .stat-value").forEach((el) => {
+  app.querySelectorAll(".collection-count span, .stat-value, .taste-row strong").forEach((el) => {
     const end = parseInt(el.textContent, 10);
     if (!Number.isFinite(end) || end <= 0) return;
     const start = performance.now();
@@ -1088,3 +1283,4 @@ if (themeToggle) {
 
 render();
 countUp();
+enterPage();
