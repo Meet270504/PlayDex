@@ -829,12 +829,12 @@ function renderMenu() {
     return;
   }
 
-  const { gameId, x, y } = state.openMenu;
+  const { gameId, rect } = state.openMenu;
   const game = gameById(gameId);
   menuRoot.hidden = false;
   menuRoot.innerHTML = `
     <button class="menu-backdrop" data-close-menu aria-label="Close menu"></button>
-    <div class="floating-menu" style="top:${y}px;left:${Math.min(x, window.innerWidth - 220)}px">
+    <div class="floating-menu" style="visibility:hidden">
       <p class="menu-title">${game.title}</p>
       <button type="button" data-open-details="${gameId}">View Details</button>
       <button type="button" data-set-playing="${gameId}">Set as Now Playing</button>
@@ -842,6 +842,20 @@ function renderMenu() {
       <button type="button" class="danger" data-open-remove="${gameId}">Remove from Library</button>
     </div>
   `;
+
+  /* The menu lives in a fixed layer, so place it with viewport coordinates:
+     drop below the ⋮ button, flip above if there is no room, and never leave the screen. */
+  const menu = menuRoot.querySelector(".floating-menu");
+  const pad = 12;
+  const w = menu.offsetWidth;
+  const h = menu.offsetHeight;
+  let y = rect.bottom + 8;
+  if (y + h > window.innerHeight - pad) y = rect.top - h - 8;
+  y = Math.max(pad, Math.min(y, window.innerHeight - h - pad));
+  const x = Math.max(pad, Math.min(rect.right - w, window.innerWidth - w - pad));
+  menu.style.top = `${y}px`;
+  menu.style.left = `${x}px`;
+  menu.style.visibility = "";
 }
 
 function renderModal() {
@@ -1047,11 +1061,10 @@ document.addEventListener("click", (event) => {
     return;
   }
   if (target.dataset.openMenu) {
-    const rect = target.getBoundingClientRect();
+    const r = target.getBoundingClientRect();
     state.openMenu = {
       gameId: target.dataset.openMenu,
-      x: rect.right - 200,
-      y: rect.bottom + 8 + window.scrollY,
+      rect: { top: r.top, bottom: r.bottom, right: r.right },
     };
     renderMenu();
     return;
@@ -1280,6 +1293,10 @@ if (themeToggle) {
     setTheme(currentTheme() === "dark" ? "light" : "dark");
   });
 }
+
+/* The ⋮ menu is anchored to its button, so close it if the page moves underneath it */
+window.addEventListener("scroll", () => state.openMenu && closeMenus(), { passive: true });
+window.addEventListener("resize", () => state.openMenu && closeMenus());
 
 render();
 countUp();
