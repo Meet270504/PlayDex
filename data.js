@@ -259,6 +259,61 @@ const CATALOG = [
     description:
       "The latest football simulation featuring licensed clubs, career modes, and online competitive play for fans of the beautiful game.",
   },
+  {
+    id: "gta-6",
+    title: "Grand Theft Auto VI",
+    genre: "Action",
+    year: 2026,
+    platforms: ["PlayStation", "Xbox"],
+    image: "assets/covers/gta-6.jpg?v=hd",
+    hero: "assets/covers/gta-6.jpg?v=hd",
+    shots: [
+      "assets/covers/gta-6.jpg?v=hd",
+    ],
+    rating: 4.8,
+    reviews: "120k",
+    publisher: "Rockstar Games",
+    playtime: "Open World",
+    description:
+      "Explore Vice City and the state of Leonida in an open-world adventure following Jason and Lucia through a story of crime and survival.",
+  },
+  {
+    id: "mw4",
+    title: "Call of Duty: Modern Warfare 4",
+    genre: "Action",
+    year: 2026,
+    platforms: ["PC", "PlayStation", "Xbox", "Switch"],
+    image: "assets/covers/mw4.jpg?v=hd",
+    hero: "assets/covers/mw4.jpg?v=hd",
+    shots: [
+      "assets/covers/mw4.jpg?v=hd",
+    ],
+    rating: 4.5,
+    reviews: "85k",
+    publisher: "Activision",
+    playtime: "Competitive",
+    description:
+      "Experience modern military combat through a cinematic campaign and competitive multiplayer with a variety of weapons, maps, and game modes.",
+  },
+  {
+    id: "rdr2",
+    title: "Red Dead Redemption 2",
+    genre: "Adventure",
+    year: 2018,
+    platforms: ["PC", "PlayStation", "Xbox"],
+    image: "assets/covers/rdr2.jpg?v=hd",
+    hero: "assets/covers/rdr2.jpg?v=hd",
+    shots: [
+      "assets/covers/rdr2.jpg?v=hd",
+    ],
+    rating: 4.9,
+    reviews: "150k",
+    publisher: "Rockstar Games",
+    playtime: "50–100 hrs",
+    description:
+      "Follow Arthur Morgan and the Van der Linde gang through an expansive American frontier filled with exploration, adventure, and storytelling.",
+  },
+
 ];
 
 const STATUSES = ["Playing", "Completed", "Plan to Play", "On Hold", "Dropped"];
