@@ -86,9 +86,16 @@ function navigate(page, options = {}) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+/* One shared "sequence number" so the most recently played game is always on top of Home */
+function nextStamp() {
+  return Math.max(0, ...Object.values(state.library).map((m) => m.lastPlayedAt || m.addedAt || 0)) + 1;
+}
+
 function addToLibrary(gameId, status = "Plan to Play") {
   const maxAdded = Math.max(0, ...Object.values(state.library).map((m) => m.addedAt));
-  state.library[gameId] = { status, addedAt: maxAdded + 1 };
+  const meta = { status, addedAt: maxAdded + 1 };
+  if (status === "Playing") meta.lastPlayedAt = nextStamp();
+  state.library[gameId] = meta;
   showToast(`Added ${gameById(gameId).title} to Library`);
   render();
 }
@@ -98,7 +105,10 @@ function updateStatus(gameId, status) {
     addToLibrary(gameId, status);
     return;
   }
-  state.library[gameId].status = status;
+  const meta = state.library[gameId];
+  meta.status = status;
+  if (status === "Playing") meta.lastPlayedAt = nextStamp();
+  else delete meta.lastPlayedAt; // no longer the game you just played
   showToast(`${gameById(gameId).title} → ${status}`);
   closeMenus();
   closeModal();
@@ -147,9 +157,12 @@ function rateGame(gameId, value) {
 function setNowPlaying(gameId) {
   const meta = state.library[gameId];
   if (!meta) return;
-  const latest = Math.max(0, ...Object.values(state.library).map((m) => m.lastPlayedAt || m.addedAt || 0));
   meta.status = "Playing";
-  meta.lastPlayedAt = latest + 1;
+  meta.lastPlayedAt = nextStamp();
+  // Always push the others back, so the pick wins even on an exact-number tie
+  Object.entries(state.library).forEach(([id, m]) => {
+    if (id !== gameId && m.lastPlayedAt != null && m.lastPlayedAt >= meta.lastPlayedAt) m.lastPlayedAt = meta.lastPlayedAt - 1;
+  });
   showToast(`Now playing ${gameById(gameId).title}`);
   closeMenus();
   render();
@@ -259,7 +272,8 @@ function favoriteEntries() {
 function nowPlayingEntry() {
   const playing = libraryEntries().filter((e) => e.status === "Playing");
   if (!playing.length) return null;
-  return playing.sort((a, b) => (b.lastPlayedAt || b.addedAt || 0) - (a.lastPlayedAt || a.addedAt || 0))[0];
+  // Latest "played" wins. A Playing game with no stamp yet (for example a freshly added one) is treated as newest.
+  return playing.sort((a, b) => (b.lastPlayedAt ?? Infinity) - (a.lastPlayedAt ?? Infinity))[0];
 }
 
 function tasteFromLibrary() {
