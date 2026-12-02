@@ -76,6 +76,7 @@ function navigate(page, options = {}) {
   closeModal();
   closeMenus();
   render();
+  if (page === "home") countUp();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -250,13 +251,29 @@ function renderProfile() {
   `;
 }
 
+/* ---------- Hero deck (interactive card fan) ---------- */
+const HERO_IDS = ["elden-ring", "hades", "spider-man", "hollow-knight", "god-of-war"];
+let heroIndex = 2; // which card sits in the middle (Spider-Man by default)
+let heroPaused = false; // true while the pointer / focus is inside the deck
+let heroLastTouch = 0; // last time the user interacted with the deck
+let heroSwapToken = 0;
+
+function heroGames() {
+  return HERO_IDS.map(gameById).filter(Boolean);
+}
+
+/* Offset of card i from the centre card, wrapped so it is always -2..2 for 5 cards */
+function fanOffset(i, center, n) {
+  let d = (((i - center) % n) + n) % n;
+  if (d > n / 2) d -= n;
+  return d;
+}
+
 function renderHome() {
   const total = libraryCount("All");
-  const featured = favoriteEntries()[0]?.game || gameById("zelda-totk") || CATALOG[0];
   const spotlight = nowPlayingEntry();
-  const collage = ["elden-ring", "hades", "spider-man", "hollow-knight", "god-of-war"]
-    .map(gameById)
-    .filter(Boolean);
+  const collage = heroGames();
+  const center = collage[heroIndex] || collage[0];
   const recent = libraryEntries()
     .sort((a, b) => b.addedAt - a.addedAt)
     .slice(0, 3);
@@ -271,7 +288,8 @@ function renderHome() {
     <section class="page home-page">
       <section class="collection-hero">
         <div class="hero-bg" aria-hidden="true">
-          <img src="${featured.hero || featured.image}" alt="" />
+          <img class="is-on" src="${center.hero || center.image}" alt="" />
+          <img alt="" />
           <div class="hero-wash"></div>
         </div>
 
@@ -300,13 +318,30 @@ function renderHome() {
           </div>
 
           <div class="collection-art">
-            <div class="cover-fan">
+            <div class="cover-fan" role="group" aria-label="Featured games">
               ${collage
                 .map(
                   (game, i) => `
-                <button type="button" class="fan-card fan-${i}" data-open-details="${game.id}" aria-label="Open ${game.title}">
-                  <img src="${game.image}" alt="" />
+                <button type="button" class="fan-card" data-fan-card="${i}" data-pos="${fanOffset(i, heroIndex, collage.length)}" aria-label="${i === heroIndex ? `Open ${game.title}` : `Show ${game.title}`}">
+                  <img src="${game.image}" alt="" draggable="false" />
+                  <span class="fan-shine" aria-hidden="true"></span>
                 </button>`
+                )
+                .join("")}
+            </div>
+            <div class="fan-caption">
+              <button type="button" class="fan-step" data-fan-step="-1" aria-label="Previous game">‹</button>
+              <button type="button" class="fan-info" data-open-details="${center.id}" aria-label="Open ${center.title} details">
+                <strong data-fan-title>${center.title}</strong>
+                <span data-fan-meta>${center.genre} · ${center.year} · ★ ${center.rating}</span>
+              </button>
+              <button type="button" class="fan-step" data-fan-step="1" aria-label="Next game">›</button>
+            </div>
+            <div class="fan-dots">
+              ${collage
+                .map(
+                  (game, i) =>
+                    `<button type="button" class="fan-dot ${i === heroIndex ? "is-on" : ""}" data-fan-dot="${i}" aria-label="Show ${game.title}"></button>`
                 )
                 .join("")}
             </div>
@@ -760,10 +795,29 @@ document.addEventListener("input", (event) => {
 
 document.addEventListener("click", (event) => {
   const target = event.target.closest(
-    "[data-nav], [data-open-details], [data-library-filter], [data-discover-genre], [data-add-library], [data-open-menu], [data-close-menu], [data-open-remove], [data-confirm-remove], [data-close-modal], [data-details-tab], [data-focus-status]"
+    "[data-nav], [data-open-details], [data-library-filter], [data-discover-genre], [data-add-library], [data-open-menu], [data-close-menu], [data-open-remove], [data-confirm-remove], [data-close-modal], [data-details-tab], [data-focus-status], [data-fan-card], [data-fan-step], [data-fan-dot]"
   );
   if (!target) {
     if (!event.target.closest(".floating-menu")) closeMenus();
+    return;
+  }
+
+  if (target.dataset.fanStep !== undefined) {
+    heroLastTouch = Date.now();
+    setHero(heroIndex + Number(target.dataset.fanStep));
+    return;
+  }
+  if (target.dataset.fanDot !== undefined) {
+    heroLastTouch = Date.now();
+    setHero(Number(target.dataset.fanDot));
+    return;
+  }
+  if (target.dataset.fanCard !== undefined) {
+    if (fanDragMoved) return; // that was a drag, not a click
+    heroLastTouch = Date.now();
+    const i = Number(target.dataset.fanCard);
+    if (i === heroIndex) navigate("details", { gameId: heroGames()[i].id });
+    else setHero(i);
     return;
   }
 
@@ -838,7 +892,171 @@ document.addEventListener("keydown", (event) => {
     closeMenus();
     closeModal();
   }
+  if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && document.activeElement?.closest?.(".collection-art")) {
+    event.preventDefault();
+    heroLastTouch = Date.now();
+    setHero(heroIndex + (event.key === "ArrowRight" ? 1 : -1));
+    app.querySelector('.fan-card[data-pos="0"]')?.focus({ preventScroll: true });
+  }
 });
+
+/* ---------- Hero deck behaviour ---------- */
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let fanDrag = null;
+let fanDragMoved = false;
+let tiltCard = null;
+let spotHero = null;
+
+function setHero(index) {
+  const stage = app.querySelector(".cover-fan");
+  if (!stage) return;
+  const games = heroGames();
+  const n = games.length;
+  heroIndex = ((index % n) + n) % n;
+  const game = games[heroIndex];
+
+  stage.querySelectorAll(".fan-card").forEach((card, i) => {
+    card.dataset.pos = String(fanOffset(i, heroIndex, n));
+    card.setAttribute("aria-label", i === heroIndex ? `Open ${games[i].title}` : `Show ${games[i].title}`);
+  });
+  app.querySelectorAll(".fan-dot").forEach((dot, i) => dot.classList.toggle("is-on", i === heroIndex));
+
+  const info = app.querySelector(".fan-info");
+  if (info) {
+    info.dataset.openDetails = game.id;
+    info.setAttribute("aria-label", `Open ${game.title} details`);
+    info.querySelector("[data-fan-title]").textContent = game.title;
+    info.querySelector("[data-fan-meta]").textContent = `${game.genre} · ${game.year} · ★ ${game.rating}`;
+    info.classList.remove("is-swap");
+    void info.offsetWidth; // restart the little swap animation
+    info.classList.add("is-swap");
+  }
+
+  /* Cross-fade the hero backdrop to the focused game's artwork */
+  const imgs = [...app.querySelectorAll(".hero-bg img")];
+  const current = imgs.find((el) => el.classList.contains("is-on"));
+  const spare = imgs.find((el) => el !== current);
+  const src = game.hero || game.image;
+  if (!current || !spare || current.getAttribute("src") === src) return;
+  const token = ++heroSwapToken;
+  spare.src = src;
+  const swap = () => {
+    if (token !== heroSwapToken) return;
+    spare.classList.add("is-on");
+    current.classList.remove("is-on");
+  };
+  if (spare.decode) spare.decode().then(swap, swap);
+  else swap();
+}
+
+/* Auto-advance, but stay out of the way while the user is playing with it */
+setInterval(() => {
+  if (state.page !== "home" || document.hidden || heroPaused || reduceMotion.matches) return;
+  if (Date.now() - heroLastTouch < 7000) return;
+  setHero(heroIndex + 1);
+}, 4500);
+
+document.addEventListener("pointerover", (e) => {
+  heroPaused = !!e.target.closest?.(".collection-art");
+});
+document.addEventListener("focusin", (e) => {
+  heroPaused = !!e.target.closest?.(".collection-art");
+});
+document.addEventListener("focusout", () => {
+  heroPaused = false;
+});
+
+/* Drag / swipe the deck */
+document.addEventListener("pointerdown", (e) => {
+  const stage = e.target.closest?.(".cover-fan");
+  if (!stage || (e.pointerType === "mouse" && e.button !== 0)) return;
+  fanDrag = { x: e.clientX, stage };
+  fanDragMoved = false;
+});
+
+function endFanDrag(e) {
+  if (!fanDrag) return;
+  const dx = e.clientX - fanDrag.x;
+  fanDrag.stage.classList.remove("is-dragging");
+  if (e.type === "pointerup" && Math.abs(dx) > 40) {
+    heroLastTouch = Date.now();
+    setHero(heroIndex + (dx < 0 ? 1 : -1));
+  }
+  fanDrag = null;
+  setTimeout(() => {
+    fanDragMoved = false;
+  }, 60);
+}
+document.addEventListener("pointerup", endFanDrag);
+document.addEventListener("pointercancel", endFanDrag);
+
+/* Pointer-follow effects: 3D tilt + glare on cards, spotlight + parallax on the hero */
+function resetTilt() {
+  if (!tiltCard) return;
+  tiltCard.classList.remove("is-tilting");
+  ["--rx", "--ry", "--gx", "--gy"].forEach((p) => tiltCard.style.removeProperty(p));
+  tiltCard = null;
+}
+
+function resetSpot() {
+  if (!spotHero) return;
+  ["--mx", "--my", "--px", "--py"].forEach((p) => spotHero.style.removeProperty(p));
+  spotHero = null;
+}
+
+document.addEventListener("pointermove", (e) => {
+  if (fanDrag && Math.abs(e.clientX - fanDrag.x) > 8) {
+    fanDragMoved = true;
+    fanDrag.stage.classList.add("is-dragging");
+  }
+  if (e.pointerType === "touch" || reduceMotion.matches) return;
+
+  const card = !fanDrag ? e.target.closest?.(".fan-card") : null;
+  if (card !== tiltCard) resetTilt();
+  if (card) {
+    const r = card.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width;
+    const py = (e.clientY - r.top) / r.height;
+    card.classList.add("is-tilting");
+    card.style.setProperty("--ry", `${((px - 0.5) * 24).toFixed(1)}deg`);
+    card.style.setProperty("--rx", `${((0.5 - py) * 24).toFixed(1)}deg`);
+    card.style.setProperty("--gx", `${(px * 100).toFixed(0)}%`);
+    card.style.setProperty("--gy", `${(py * 100).toFixed(0)}%`);
+    tiltCard = card;
+  }
+
+  const hero = e.target.closest?.(".collection-hero");
+  if (hero !== spotHero) resetSpot();
+  if (hero) {
+    const r = hero.getBoundingClientRect();
+    hero.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    hero.style.setProperty("--my", `${e.clientY - r.top}px`);
+    hero.style.setProperty("--px", (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
+    hero.style.setProperty("--py", (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
+    spotHero = hero;
+  }
+});
+
+/* Numbers count up when you land on Home */
+function countUp() {
+  if (reduceMotion.matches) return;
+  app.querySelectorAll(".collection-count span, .stat-value").forEach((el) => {
+    const end = parseInt(el.textContent, 10);
+    if (!Number.isFinite(end) || end <= 0) return;
+    const start = performance.now();
+    const dur = 750;
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / dur);
+      el.textContent = String(Math.round(end * (1 - Math.pow(1 - t, 3))));
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    el.textContent = "0";
+    requestAnimationFrame(tick);
+    setTimeout(() => {
+      el.textContent = String(end); // safety net if the tab was in the background
+    }, dur + 150);
+  });
+}
 
 const THEME_KEY = "playdex-theme";
 const themeToggle = document.getElementById("theme-toggle");
@@ -869,3 +1087,4 @@ if (themeToggle) {
 }
 
 render();
+countUp();
