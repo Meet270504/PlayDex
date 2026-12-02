@@ -259,15 +259,17 @@ const CATALOG = [
     description:
       "The latest football simulation featuring licensed clubs, career modes, and online competitive play for fans of the beautiful game.",
   },
-  {
+    {
     id: "gta-6",
     title: "Grand Theft Auto VI",
     genre: "Action",
     year: 2026,
     platforms: ["PlayStation", "Xbox"],
     image: "assets/covers/gta-6.jpg?v=hd",
-    hero: "assets/covers/gta-6.jpg?v=hd",
+    hero: "assets/shots/gta-6-1.jpg?v=hd",
     shots: [
+      "assets/shots/gta-6-1.jpg?v=hd",
+      "assets/shots/gta-6-2.jpg?v=hd",
       "assets/covers/gta-6.jpg?v=hd",
     ],
     rating: 4.8,
@@ -284,8 +286,10 @@ const CATALOG = [
     year: 2026,
     platforms: ["PC", "PlayStation", "Xbox", "Switch"],
     image: "assets/covers/mw4.jpg?v=hd",
-    hero: "assets/covers/mw4.jpg?v=hd",
+    hero: "assets/shots/mw4-1.jpg?v=hd",
     shots: [
+      "assets/shots/mw4-1.jpg?v=hd",
+      "assets/shots/mw4-2.jpg?v=hd",
       "assets/covers/mw4.jpg?v=hd",
     ],
     rating: 4.5,
@@ -302,8 +306,10 @@ const CATALOG = [
     year: 2018,
     platforms: ["PC", "PlayStation", "Xbox"],
     image: "assets/covers/rdr2.jpg?v=hd",
-    hero: "assets/covers/rdr2.jpg?v=hd",
+    hero: "assets/shots/rdr2-1.jpg?v=hd",
     shots: [
+      "assets/shots/rdr2-1.jpg?v=hd",
+      "assets/shots/rdr2-2.jpg?v=hd",
       "assets/covers/rdr2.jpg?v=hd",
     ],
     rating: 4.9,
