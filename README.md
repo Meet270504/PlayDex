@@ -2,6 +2,12 @@
 
 CSC 642/842 Group 8 prototype for **PlayDex**, a video game collection tracker focused on library management, status tracking, discovery, and game details.
 
+## Demo Video
+
+[![PlayDex Demo](https://img.youtube.com/vi/zRCb73bp8Bk/0.jpg)](https://youtu.be/zRCb73bp8Bk)
+
+**PlayDex — Interactive UI Prototype Demo:** [https://youtu.be/zRCb73bp8Bk](https://youtu.be/zRCb73bp8Bk)
+
 ## Open the prototype
 
 Clone or download this repo, then from the project folder run:
